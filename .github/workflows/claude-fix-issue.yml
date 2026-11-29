@@ -65,6 +65,7 @@ jobs:
         id: issue
         env:
           ISSUE_NUMBER: ${{ inputs.issue-number }}
+          GH_TOKEN: ${{ secrets.PHPSTAN_BOT_FORK_TOKEN }}
         run: |
           ISSUE_JSON=$(gh issue view "$ISSUE_NUMBER" \
             --repo phpstan/phpstan \
@@ -91,7 +92,6 @@ jobs:
       - name: "Run Claude Code"
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          GH_TOKEN: ${{ secrets.PHPSTAN_BOT_FORK_TOKEN }}
         run: |
           git config user.name "phpstan-bot"
           git config user.email "ondrej+phpstanbot@mirtes.cz"
