@@ -323,7 +323,7 @@ final class MethodCallHandler implements ExprHandler
 			// value seeds the final result below - the first later type read
 			// would otherwise run resolveReturnType() again.
 			$methodCallReturnType = $preliminaryResult->getKeepVoidType(false);
-			$methodThrowPoint = $this->methodThrowPointHelper->getThrowPoint($methodReflection, $parametersAcceptor, $normalizedExpr, $scope, $context, $methodCallReturnType);
+			$methodThrowPoint = $this->methodThrowPointHelper->getThrowPoint($methodReflection, $parametersAcceptor, $normalizedExpr, $scope, $context, $methodCallReturnType, $calledOnType);
 			if ($methodThrowPoint !== null) {
 				$throwPoints[] = $methodThrowPoint;
 			}

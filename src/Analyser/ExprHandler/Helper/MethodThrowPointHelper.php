@@ -23,9 +23,12 @@ use PHPStan\Type\DynamicStaticMethodThrowTypeExtension;
 use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\VoidType;
 use ReflectionFunction;
 use ReflectionMethod;
 use Throwable;
+use function count;
 use function in_array;
 
 #[AutowiredService]
@@ -53,6 +56,8 @@ final class MethodThrowPointHelper
 	 *     passed in by the caller so this helper never asks Scope::getType() itself
 	 *     (the old-world call handlers resolve it directly, the new-world toString
 	 *     path prices the synthetic call on demand)
+	 * @param Type|null $calledOnType the type the method is called on; when it spans
+	 *     several classes, the dynamic throw type extensions are asked per class
 	 */
 	public function getThrowPoint(
 		MethodReflection $methodReflection,
@@ -61,29 +66,39 @@ final class MethodThrowPointHelper
 		MutatingScope $scope,
 		ExpressionContext $context,
 		Type $methodCallReturnType,
+		?Type $calledOnType,
 	): ?InternalThrowPoint
 	{
-		if ($normalizedMethodCall instanceof MethodCall) {
-			foreach ($this->dynamicMethodThrowTypeExtensions->getAll() as $extension) {
-				if (!$extension->isMethodSupported($methodReflection)) {
+		$classNames = $calledOnType !== null ? $calledOnType->getObjectClassNames() : [];
+		if ($calledOnType !== null && count($classNames) > 1) {
+			$throwTypes = [];
+			$handledClassNames = [];
+			foreach ($classNames as $className) {
+				$classMethodReflection = $scope->getMethodReflection(TypeCombinator::intersect($calledOnType, new ObjectType($className)), $methodReflection->getName());
+				if ($classMethodReflection === null) {
 					continue;
 				}
 
-				$throwType = $extension->getThrowTypeFromMethodCall($methodReflection, $normalizedMethodCall, $scope);
-				if ($throwType === null || $throwType->isVoid()->yes()) {
-					return null;
+				$throwType = $this->getDynamicThrowType($classMethodReflection, $normalizedMethodCall, $scope);
+				if ($throwType === null) {
+					continue;
 				}
 
-				return InternalThrowPoint::createExplicit($scope, $throwType, $normalizedMethodCall, false);
+				$handledClassNames[] = $className;
+				if ($throwType->isVoid()->yes()) {
+					continue;
+				}
+
+				$throwTypes[] = $throwType;
+			}
+
+			if (count($handledClassNames) > 0) {
+				return $this->getThrowPointForCallHandledPerClass($calledOnType, $classNames, $handledClassNames, $throwTypes, $methodReflection->getName(), $parametersAcceptor, $normalizedMethodCall, $scope, $context, $methodCallReturnType);
 			}
 		} else {
-			foreach ($this->dynamicStaticMethodThrowTypeExtensions->getAll() as $extension) {
-				if (!$extension->isStaticMethodSupported($methodReflection)) {
-					continue;
-				}
-
-				$throwType = $extension->getThrowTypeFromStaticMethodCall($methodReflection, $normalizedMethodCall, $scope);
-				if ($throwType === null || $throwType->isVoid()->yes()) {
+			$throwType = $this->getDynamicThrowType($methodReflection, $normalizedMethodCall, $scope);
+			if ($throwType !== null) {
+				if ($throwType->isVoid()->yes()) {
 					return null;
 				}
 
@@ -109,11 +124,106 @@ final class MethodThrowPointHelper
 			}
 		}
 
-		if ($throwType !== null) {
-			if (!$throwType->isVoid()->yes()) {
-				return InternalThrowPoint::createExplicit($scope, $throwType, $normalizedMethodCall, true);
+		if ($throwType === null) {
+			return $this->getUnknownThrowPoint($normalizedMethodCall, $scope, $context, $methodCallReturnType);
+		}
+
+		if (!$throwType->isVoid()->yes()) {
+			return InternalThrowPoint::createExplicit($scope, $throwType, $normalizedMethodCall, true);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Asks the dynamic throw type extensions; null when none supports the method,
+	 * void when the supporting extension says the call does not throw.
+	 */
+	private function getDynamicThrowType(
+		MethodReflection $methodReflection,
+		MethodCall|StaticCall $normalizedMethodCall,
+		MutatingScope $scope,
+	): ?Type
+	{
+		if ($normalizedMethodCall instanceof MethodCall) {
+			foreach ($this->dynamicMethodThrowTypeExtensions->getAll() as $extension) {
+				if (!$extension->isMethodSupported($methodReflection)) {
+					continue;
+				}
+
+				return $extension->getThrowTypeFromMethodCall($methodReflection, $normalizedMethodCall, $scope) ?? new VoidType();
 			}
-		} elseif ($this->implicitThrows) {
+		} else {
+			foreach ($this->dynamicStaticMethodThrowTypeExtensions->getAll() as $extension) {
+				if (!$extension->isStaticMethodSupported($methodReflection)) {
+					continue;
+				}
+
+				return $extension->getThrowTypeFromStaticMethodCall($methodReflection, $normalizedMethodCall, $scope) ?? new VoidType();
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param list<string> $classNames
+	 * @param list<string> $handledClassNames
+	 * @param list<Type> $throwTypes
+	 */
+	private function getThrowPointForCallHandledPerClass(
+		Type $calledOnType,
+		array $classNames,
+		array $handledClassNames,
+		array $throwTypes,
+		string $methodName,
+		ParametersAcceptor $parametersAcceptor,
+		MethodCall|StaticCall $normalizedMethodCall,
+		MutatingScope $scope,
+		ExpressionContext $context,
+		Type $methodCallReturnType,
+	): ?InternalThrowPoint
+	{
+		$canContainAnyThrowable = false;
+		$hasUnknownThrowType = false;
+		if (count($handledClassNames) !== count($classNames)) {
+			$remainingType = $calledOnType;
+			foreach ($handledClassNames as $handledClassName) {
+				$remainingType = TypeCombinator::remove($remainingType, new ObjectType($handledClassName));
+			}
+
+			$remainingMethodReflection = $scope->getMethodReflection($remainingType, $methodName);
+			$remainingThrowType = $remainingMethodReflection?->getThrowType();
+			if ($remainingThrowType !== null) {
+				$remainingThrowType = ConditionalTypeResolver::resolveForCall($remainingThrowType, $parametersAcceptor, $normalizedMethodCall->getArgs(), $scope);
+				if (!$remainingThrowType->isVoid()->yes()) {
+					$throwTypes[] = $remainingThrowType;
+					$canContainAnyThrowable = true;
+				}
+			} else {
+				$hasUnknownThrowType = true;
+			}
+		}
+
+		if (count($throwTypes) > 0) {
+			return InternalThrowPoint::createExplicit($scope, TypeCombinator::union(...$throwTypes), $normalizedMethodCall, $canContainAnyThrowable);
+		}
+
+		if ($hasUnknownThrowType) {
+			return $this->getUnknownThrowPoint($normalizedMethodCall, $scope, $context, $methodCallReturnType);
+		}
+
+		return null;
+	}
+
+	private function getUnknownThrowPoint(
+		MethodCall|StaticCall $normalizedMethodCall,
+		MutatingScope $scope,
+		ExpressionContext $context,
+		Type $methodCallReturnType,
+	): ?InternalThrowPoint
+	{
+		if ($this->implicitThrows) {
 			if (!$context->isInThrow() || !(new ObjectType(Throwable::class))->isSuperTypeOf($methodCallReturnType)->yes()) {
 				return InternalThrowPoint::createImplicit($scope, $normalizedMethodCall);
 			}
@@ -142,7 +252,7 @@ final class MethodThrowPointHelper
 		}
 
 		$parametersAcceptor = ParametersAcceptorSelector::combineVariantsForNormalization($methodCall->getArgs(), $methodReflection->getVariants(), $methodReflection->getNamedArgumentsVariants());
-		$throwPoint = $this->getThrowPoint($methodReflection, $parametersAcceptor, $methodCall, $scope, $context, $parametersAcceptor->getReturnType());
+		$throwPoint = $this->getThrowPoint($methodReflection, $parametersAcceptor, $methodCall, $scope, $context, $parametersAcceptor->getReturnType(), $calledOnType);
 		if ($throwPoint === null) {
 			return [];
 		}

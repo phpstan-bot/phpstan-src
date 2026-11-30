@@ -34,3 +34,13 @@ services:
 		class: DynamicThrowTypeExtensionVoid\StaticMethodThrowTypeExtension
 		tags:
 			- phpstan.dynamicStaticMethodThrowTypeExtension
+
+	-
+		class: DynamicMethodThrowTypeExtensionUnion\MethodThrowTypeExtension
+		tags:
+			- phpstan.dynamicMethodThrowTypeExtension
+
+	-
+		class: DynamicMethodThrowTypeExtensionUnion\StaticMethodThrowTypeExtension
+		tags:
+			- phpstan.dynamicStaticMethodThrowTypeExtension

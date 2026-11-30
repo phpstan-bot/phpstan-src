@@ -140,6 +140,7 @@ final class StaticCallHandler implements ExprHandler
 		$variants = [];
 		$namedArgumentsVariants = null;
 		$methodReflection = null;
+		$classType = null;
 		$closureBindScopeFactory = null;
 		if ($expr->name instanceof Identifier) {
 			if ($expr->class instanceof Name) {
@@ -378,7 +379,7 @@ final class StaticCallHandler implements ExprHandler
 			// value seeds the final result below - the first later type read
 			// would otherwise run resolveReturnType() again.
 			$staticCallReturnType = $preliminaryResult->getKeepVoidType(false);
-			$methodThrowPoint = $this->methodThrowPointHelper->getThrowPoint($methodReflection, $parametersAcceptor, $normalizedExpr, $scope, $context, $staticCallReturnType);
+			$methodThrowPoint = $this->methodThrowPointHelper->getThrowPoint($methodReflection, $parametersAcceptor, $normalizedExpr, $scope, $context, $staticCallReturnType, $classType);
 			if ($methodThrowPoint !== null) {
 				$throwPoints[] = $methodThrowPoint;
 			}

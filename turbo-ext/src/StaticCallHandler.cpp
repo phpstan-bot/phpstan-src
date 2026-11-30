@@ -408,6 +408,7 @@ public:
 		zv::Val variants = zv::Val(zv::Arr::empty());
 		zv::Val namedArgumentsVariants = zv::Val::null();
 		zv::Val methodReflection = zv::Val::null();
+		zv::Val calledOnClassType = zv::Val::null();
 		zv::Val closureBindScopeFactory = zv::Val::null();
 		if (nameIsIdentifier) {
 			if (classIsName) {
@@ -417,12 +418,13 @@ public:
 				zval *methodName = identifierName(name);
 				if (UNEXPECTED(methodName == NULL)) return zv::Val();
 				zv::Val methodNameHold = zv::Val::copyOf(zv::Ref(methodName));
-				zv::Val classType = resolveTypeByNameWithLateStaticBinding(currentScope.raw(), class_, methodNameHold.raw());
-				if (UNEXPECTED(classType.isUndef())) return zv::Val();
-				zend_long hasMethod = pt_type_op_trinary(Z_OBJ_P(classType.raw()), PT_OP_HAS_METHOD, 1, methodNameHold.raw());
+				calledOnClassType = resolveTypeByNameWithLateStaticBinding(currentScope.raw(), class_, methodNameHold.raw());
+				if (UNEXPECTED(calledOnClassType.isUndef())) return zv::Val();
+				zval *classType = calledOnClassType.raw();
+				zend_long hasMethod = pt_type_op_trinary(Z_OBJ_P(classType), PT_OP_HAS_METHOD, 1, methodNameHold.raw());
 				if (UNEXPECTED(hasMethod < 0)) return zv::Val();
 				if (hasMethod == PT_TRI_YES) {
-					methodReflection = typeGetMethod(classType.raw(), methodNameHold.raw(), currentScope.raw());
+					methodReflection = typeGetMethod(classType, methodNameHold.raw(), currentScope.raw());
 					if (UNEXPECTED(methodReflection.isUndef())) return zv::Val();
 					variants = pt_extended_method_reflection_call(methodReflection.raw(), PT_MR_GET_VARIANTS);
 					if (UNEXPECTED(variants.isUndef())) return zv::Val();
@@ -467,15 +469,16 @@ public:
 				if (UNEXPECTED(classResultType.isUndef())) return zv::Val();
 				zv::Val withoutNull = pt_type_combinator_remove_null(classResultType.raw());
 				if (UNEXPECTED(withoutNull.isUndef())) return zv::Val();
-				zv::Val classType = getObjectTypeOrClassStringObjectType(withoutNull.raw());
-				if (UNEXPECTED(classType.isUndef())) return zv::Val();
+				calledOnClassType = getObjectTypeOrClassStringObjectType(withoutNull.raw());
+				if (UNEXPECTED(calledOnClassType.isUndef())) return zv::Val();
+				zval *classType = calledOnClassType.raw();
 				zval *methodName = identifierName(name);
 				if (UNEXPECTED(methodName == NULL)) return zv::Val();
 				if (UNEXPECTED(Z_TYPE_P(methodName) != IS_STRING)) {
 					zend_type_error("PHPStan\\Analyser\\MutatingScope::getMethodReflection(): Argument #2 ($methodName) must be of type string, %s given", zend_zval_value_name(methodName));
 					return zv::Val();
 				}
-				methodReflection = pt_mutating_scope_get_method_reflection(Z_OBJ_P(currentScope.raw()), classType.raw(), Z_STR_P(methodName));
+				methodReflection = pt_mutating_scope_get_method_reflection(Z_OBJ_P(currentScope.raw()), classType, Z_STR_P(methodName));
 				if (UNEXPECTED(methodReflection.isUndef())) return zv::Val();
 				if (!methodReflection.isNull()) {
 					variants = pt_extended_method_reflection_call(methodReflection.raw(), PT_MR_GET_VARIANTS);
@@ -678,7 +681,7 @@ public:
 			// the memoized value seeds the final result below.
 			zv::Val staticCallReturnType = pt_expression_result_get_keep_void_type(preliminaryResult.raw(), false);
 			if (UNEXPECTED(staticCallReturnType.isUndef())) return zv::Val();
-			zv::Val methodThrowPoint = pt_method_throw_point_helper_get_throw_point(OBJ_PROP_NUM(self, slots::methodThrowPointHelper), methodReflection.raw(), parametersAcceptor.raw(), normalizedExpr.raw(), currentScope.raw(), currentContext.raw(), staticCallReturnType.raw());
+			zv::Val methodThrowPoint = pt_method_throw_point_helper_get_throw_point(OBJ_PROP_NUM(self, slots::methodThrowPointHelper), methodReflection.raw(), parametersAcceptor.raw(), normalizedExpr.raw(), currentScope.raw(), currentContext.raw(), staticCallReturnType.raw(), calledOnClassType.raw());
 			if (UNEXPECTED(methodThrowPoint.isUndef())) return zv::Val();
 			if (!methodThrowPoint.isNull()) {
 				appendTo(throwPoints, std::move(methodThrowPoint));

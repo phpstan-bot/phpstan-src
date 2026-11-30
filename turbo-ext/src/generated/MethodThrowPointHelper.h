@@ -48,13 +48,20 @@ inline constexpr char strings[] =
 	"PHPStan\\Analyser\\ExpressionContext\0" /* 386 */
 	"methodCallReturnType\0" /* 421 */
 	"PHPStan\\Type\\Type\0" /* 442 */
-	"\0" /* 460 */
-	"PHPStan\\Analyser\\InternalThrowPoint\0" /* 461 */
-	"getThrowPoint\0" /* 497 */
-	"calledOnType\0" /* 511 */
-	"methodCall\0" /* 524 */
-	"PhpParser\\Node\\Expr\\MethodCall\0" /* 535 */
-	"getThrowPointsForCallOnType"; /* 566 */
+	"calledOnType\0" /* 460 */
+	"\0" /* 473 */
+	"PHPStan\\Analyser\\InternalThrowPoint\0" /* 474 */
+	"getThrowPoint\0" /* 510 */
+	"getDynamicThrowType\0" /* 524 */
+	"classNames\0" /* 544 */
+	"handledClassNames\0" /* 555 */
+	"throwTypes\0" /* 573 */
+	"methodName\0" /* 584 */
+	"getThrowPointForCallHandledPerClass\0" /* 595 */
+	"getUnknownThrowPoint\0" /* 631 */
+	"methodCall\0" /* 652 */
+	"PhpParser\\Node\\Expr\\MethodCall\0" /* 663 */
+	"getThrowPointsForCallOnType"; /* 694 */
 inline constexpr reg::PackedArg args[] = {
 	reg::packed(0, 0, 33), /* __construct $dynamicMethodThrowTypeExtensions */
 	reg::packed(82, 0, 33), /* __construct $dynamicStaticMethodThrowTypeExtensions */
@@ -65,12 +72,33 @@ inline constexpr reg::PackedArg args[] = {
 	reg::packed(341, 0, 347), /* getThrowPoint $scope */
 	reg::packed(378, 0, 386), /* getThrowPoint $context */
 	reg::packed(421, 0, 442), /* getThrowPoint $methodCallReturnType */
-	reg::packed(460, MAY_BE_NULL, 461), /* getThrowPoint return */
+	reg::packed(460, MAY_BE_NULL, 442), /* getThrowPoint $calledOnType */
+	reg::packed(473, MAY_BE_NULL, 474), /* getThrowPoint return */
+	reg::packed(148, 0, 165), /* getDynamicThrowType $methodReflection */
+	reg::packed(258, 0, 279), /* getDynamicThrowType $normalizedMethodCall */
+	reg::packed(341, 0, 347), /* getDynamicThrowType $scope */
+	reg::packed(473, MAY_BE_NULL, 442), /* getDynamicThrowType return */
+	reg::packed(460, 0, 442), /* getThrowPointForCallHandledPerClass $calledOnType */
+	reg::packed(544, MAY_BE_ARRAY), /* getThrowPointForCallHandledPerClass $classNames */
+	reg::packed(555, MAY_BE_ARRAY), /* getThrowPointForCallHandledPerClass $handledClassNames */
+	reg::packed(573, MAY_BE_ARRAY), /* getThrowPointForCallHandledPerClass $throwTypes */
+	reg::packed(584, MAY_BE_STRING), /* getThrowPointForCallHandledPerClass $methodName */
+	reg::packed(201, 0, 220), /* getThrowPointForCallHandledPerClass $parametersAcceptor */
+	reg::packed(258, 0, 279), /* getThrowPointForCallHandledPerClass $normalizedMethodCall */
+	reg::packed(341, 0, 347), /* getThrowPointForCallHandledPerClass $scope */
+	reg::packed(378, 0, 386), /* getThrowPointForCallHandledPerClass $context */
+	reg::packed(421, 0, 442), /* getThrowPointForCallHandledPerClass $methodCallReturnType */
+	reg::packed(473, MAY_BE_NULL, 474), /* getThrowPointForCallHandledPerClass return */
+	reg::packed(258, 0, 279), /* getUnknownThrowPoint $normalizedMethodCall */
+	reg::packed(341, 0, 347), /* getUnknownThrowPoint $scope */
+	reg::packed(378, 0, 386), /* getUnknownThrowPoint $context */
+	reg::packed(421, 0, 442), /* getUnknownThrowPoint $methodCallReturnType */
+	reg::packed(473, MAY_BE_NULL, 474), /* getUnknownThrowPoint return */
 	reg::packed(341, 0, 347), /* getThrowPointsForCallOnType $scope */
 	reg::packed(378, 0, 386), /* getThrowPointsForCallOnType $context */
-	reg::packed(511, 0, 442), /* getThrowPointsForCallOnType $calledOnType */
-	reg::packed(524, 0, 535), /* getThrowPointsForCallOnType $methodCall */
-	reg::packed(460, MAY_BE_ARRAY), /* getThrowPointsForCallOnType return */
+	reg::packed(460, 0, 442), /* getThrowPointsForCallOnType $calledOnType */
+	reg::packed(652, 0, 663), /* getThrowPointsForCallOnType $methodCall */
+	reg::packed(473, MAY_BE_ARRAY), /* getThrowPointsForCallOnType return */
 };
 using Sig = reg::Sig<strings, args>;
 } // namespace sigtab
@@ -78,8 +106,11 @@ using Sig = reg::Sig<strings, args>;
 /* the signatures of the methods the class declares itself (a used trait's are in the trait's header) */
 namespace sig {
 inline constexpr sigtab::Sig __construct = { { 136 /* __construct */, 3, 0, 3, reg::NoArg, ZEND_ACC_PUBLIC } };
-inline constexpr sigtab::Sig getThrowPoint = { { 497 /* getThrowPoint */, 6, 3, 6, 9, ZEND_ACC_PUBLIC } };
-inline constexpr sigtab::Sig getThrowPointsForCallOnType = { { 566 /* getThrowPointsForCallOnType */, 4, 10, 4, 14, ZEND_ACC_PUBLIC } };
+inline constexpr sigtab::Sig getThrowPoint = { { 510 /* getThrowPoint */, 7, 3, 7, 10, ZEND_ACC_PUBLIC } };
+inline constexpr sigtab::Sig getDynamicThrowType = { { 524 /* getDynamicThrowType */, 3, 11, 3, 14, ZEND_ACC_PRIVATE } };
+inline constexpr sigtab::Sig getThrowPointForCallHandledPerClass = { { 595 /* getThrowPointForCallHandledPerClass */, 10, 15, 10, 25, ZEND_ACC_PRIVATE } };
+inline constexpr sigtab::Sig getUnknownThrowPoint = { { 631 /* getUnknownThrowPoint */, 4, 26, 4, 30, ZEND_ACC_PRIVATE } };
+inline constexpr sigtab::Sig getThrowPointsForCallOnType = { { 694 /* getThrowPointsForCallOnType */, 4, 31, 4, 35, ZEND_ACC_PUBLIC } };
 } // namespace sig
 
 } // namespace ptdecl::MethodThrowPointHelper

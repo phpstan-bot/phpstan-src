@@ -92,6 +92,7 @@ final class ImplicitToStringCallHelper
 				$scope,
 				ExpressionContext::createDeep(),
 				$toStringReturnType,
+				$exprType,
 			);
 			if ($throwPoint !== null) {
 				$throwPoints[] = $throwPoint;

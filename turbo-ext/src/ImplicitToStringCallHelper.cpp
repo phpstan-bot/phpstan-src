@@ -158,7 +158,7 @@ public:
 			if (UNEXPECTED(onlyVariant.isUndef())) return zv::Val();
 			zv::Val context = pt_expression_context_create_deep();
 			if (UNEXPECTED(context.isUndef())) return zv::Val();
-			zv::Val throwPoint = pt_method_throw_point_helper_get_throw_point(OBJ_PROP_NUM(self, slots::methodThrowPointHelper), method, onlyVariant.raw(), toStringCall.raw(), scope, context.raw(), toStringReturnType.raw());
+			zv::Val throwPoint = pt_method_throw_point_helper_get_throw_point(OBJ_PROP_NUM(self, slots::methodThrowPointHelper), method, onlyVariant.raw(), toStringCall.raw(), scope, context.raw(), toStringReturnType.raw(), exprType.raw());
 			if (UNEXPECTED(throwPoint.isUndef())) return zv::Val();
 			if (!throwPoint.isNull()) {
 				throwPoints.push(std::move(throwPoint));

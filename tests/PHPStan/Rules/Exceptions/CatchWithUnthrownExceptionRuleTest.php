@@ -344,6 +344,25 @@ class CatchWithUnthrownExceptionRuleTest extends RuleTestCase
 		$this->analyse([__DIR__ . '/data/bug-4863.php'], []);
 	}
 
+	#[RequiresPhp('>= 8.3.0')]
+	public function testBug14467(): void
+	{
+		$this->analyse([__DIR__ . '/data/bug-14467.php'], [
+			[
+				'Dead catch - DateMalformedStringException is never thrown in the try block.',
+				60,
+			],
+			[
+				'Dead catch - DateMalformedStringException is never thrown in the try block.',
+				70,
+			],
+			[
+				'Dead catch - DateMalformedStringException is never thrown in the try block.',
+				80,
+			],
+		]);
+	}
+
 	#[RequiresPhp('>= 8.5.0')]
 	public function testFilterVarThrowOnFailure(): void
 	{
