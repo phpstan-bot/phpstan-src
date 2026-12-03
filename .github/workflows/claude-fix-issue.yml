@@ -12,6 +12,7 @@ on:
         required: true
         type: choice
         options: 
+        - 2.4.x
         - 2.3.x
         - 2.2.x
 
@@ -44,7 +45,7 @@ jobs:
       - name: "Checkout"
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: ${{ inputs.target-branch || '2.3.x' }}
+          ref: ${{ inputs.target-branch || '2.4.x' }}
           repository: phpstan/phpstan-src
           fetch-depth: 0
 
