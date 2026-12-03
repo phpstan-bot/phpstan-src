@@ -1021,13 +1021,23 @@ class MutatingScope implements Scope, NodeCallbackInvoker, CollectedDataEmitter,
 		return false;
 	}
 
-	private function resolveType(string $exprString, Expr $node): Type
+	private function resolveTypeFromExtensions(Expr $node, self $scope): ?Type
 	{
 		foreach ($this->services->expressionTypeResolverExtensions->getAll() as $extension) {
-			$type = $extension->getType($node, $this);
+			$type = $extension->getType($node, $scope);
 			if ($type !== null) {
 				return $type;
 			}
+		}
+
+		return null;
+	}
+
+	private function resolveType(string $exprString, Expr $node): Type
+	{
+		$extensionType = $this->resolveTypeFromExtensions($node, $this);
+		if ($extensionType !== null) {
+			return $extensionType;
 		}
 
 		$expressionType = ScopeOps::expressionTypeByKey($this, $node, $exprString);
@@ -3463,6 +3473,13 @@ class MutatingScope implements Scope, NodeCallbackInvoker, CollectedDataEmitter,
 			$scope = $native ? $this->doNotTreatPhpDocTypesAsCertain() : $this;
 
 			return $scope->hasVariableType($expr->name)->no() ? new ErrorType() : $scope->getVariableType($expr->name);
+		}
+
+		// an untracked expression has no state of its own yet - like resolveType(),
+		// an extension's answer is its type before the reflection-derived reads below
+		$extensionType = $this->resolveTypeFromExtensions($expr, $native ? $this->promoteNativeTypes() : $this);
+		if ($extensionType !== null) {
+			return $extensionType;
 		}
 
 		if ($expr instanceof Expr\ArrayDimFetch && $expr->dim !== null) {

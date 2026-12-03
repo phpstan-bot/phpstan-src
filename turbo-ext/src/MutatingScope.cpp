@@ -2484,15 +2484,15 @@ public:
 		return true;
 	}
 
-	/* private */
-	zv::Val resolveType(zend_string *exprString, zend_object *node)
+	/* private; a null Val when no extension answers */
+	zv::Val resolveTypeFromExtensions(zend_object *node, zend_object *scope)
 	{
 		zv::Ref extensions = service(PT_MSS_EXPRESSION_TYPE_RESOLVER_EXTENSIONS);
 		if (UNEXPECTED(!extensions.isObject())) return uninitializedProperty("expressionTypeResolverExtensions");
 		zv::Val all = pt_extensions_collection_get_all(extensions.asObject());
 		if (UNEXPECTED(all.isUndef())) return zv::Val();
 		if (EXPECTED(Z_TYPE_P(all.raw()) == IS_ARRAY)) {
-			zv::Args args{node, self};
+			zv::Args args{node, scope};
 			for (auto entry : zv::ArrRef(all.raw())) {
 				zv::Ref extension = entry.value().deref();
 				if (UNEXPECTED(!extension.isObject())) {
@@ -2507,6 +2507,16 @@ public:
 			zend_error(E_WARNING, "foreach() argument must be of type array|object, %s given", zend_zval_value_name(all.raw()));
 			if (UNEXPECTED(EG(exception))) return zv::Val();
 		}
+
+		return zv::Val::null();
+	}
+
+	/* private */
+	zv::Val resolveType(zend_string *exprString, zend_object *node)
+	{
+		zv::Val extensionType = resolveTypeFromExtensions(node, self);
+		if (UNEXPECTED(extensionType.isUndef())) return zv::Val();
+		if (!extensionType.isNull()) return extensionType;
 
 		zv::Val expressionType = pt_scope_ops_expression_type_by_key(thisZval(), node, exprString);
 		if (UNEXPECTED(expressionType.isUndef())) return zv::Val();
@@ -12701,6 +12711,19 @@ public:
 				if (certainty == PT_TRI_NO) return pt_type_new_error_type();
 				return asked.thisGetVariableType(name.raw());
 			}
+		}
+
+		/* an untracked expression has no state of its own yet - like
+		 * resolveType(), an extension's answer is its type before the
+		 * reflection-derived reads below */
+		{
+			zv::Val extensionScope = native ? promoteNativeTypes() : self_();
+			if (UNEXPECTED(extensionScope.isUndef())) return zv::Val();
+			zend_object *extensionScopeObject = requireObject(extensionScope, "resolveTypeFromExtensions");
+			if (UNEXPECTED(extensionScopeObject == NULL)) return zv::Val();
+			zv::Val extensionType = resolveTypeFromExtensions(expr, extensionScopeObject);
+			if (UNEXPECTED(extensionType.isUndef())) return zv::Val();
+			if (!extensionType.isNull()) return extensionType;
 		}
 
 		bool isArrayDimFetch;

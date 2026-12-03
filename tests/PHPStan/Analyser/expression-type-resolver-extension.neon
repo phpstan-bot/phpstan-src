@@ -5,3 +5,7 @@ services:
 		tags:
 			- phpstan.broker.expressionTypeResolverExtension
 
+	-
+		class: ExpressionTypeResolverExtension\StateNarrowingExpressionTypeResolverExtension
+		tags:
+			- phpstan.broker.expressionTypeResolverExtension
